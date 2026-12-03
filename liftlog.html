@@ -1407,6 +1407,8 @@ const I18N = {
     'Exercise notes can now be multi-line, and you can add as many as you like':'種目メモが複数行に対応し、いくつでも追加できるように',
     'Log by voice — tap 🎤 Voice and say “Bench press 80 kilos 8 reps”; it fills the next set':'音声で記録 — 🎤「音声」をタップして「ベンチプレス 80キロ 8回」と話すと、次のセットに入力されます',
     '“Same, 6 reps”, “One more set” and “3 sets” work too — check the preview, then tap Add':'「同じで6回」「もう1セット」「3セット」もOK — プレビューを確認して「追加する」をタップ',
+    'Voice now writes notes too — “Bench press note wide grip” adds an exercise note':'音声でメモも入力できるように —「ベンチプレス メモ グリップ広め」で種目メモに追加',
+    '“Workout note …” goes to the notes for the whole session':'「全体メモ …」と話すとワークアウト全体のメモに入ります',
     'The template editor keeps its Save button pinned at the bottom — no scrolling to find it':'テンプレート編集の保存ボタンが下部に固定 — スクロールして探す必要がなくなりました',
     'Template exercises are edited exactly like the log — a set table you can add to, row by row':'テンプレートの種目編集が記録画面と同じレイアウトに — セットを1行ずつ追加できます',
     'The session picker now lists your templates; pick one or several for the day':'セッション選択がテンプレート一覧に — その日のテンプレートを1つ以上選べます',
@@ -1899,10 +1901,14 @@ function allExerciseNames() {
 // phone silently. This surfaces it: a home-screen badge, a local notification
 // and a "what's new" banner, so an update is never invisible.
 // ═══════════════════════════════════════════════════════
-const APP_VERSION = 86;
+const APP_VERSION = 87;
 
 // Release notes, newest first. Keys are version numbers.
 const WHATS_NEW = {
+  87: [
+    'Voice now writes notes too — “Bench press note wide grip” adds an exercise note',
+    '“Workout note …” goes to the notes for the whole session'
+  ],
   86: [
     'Log by voice — tap 🎤 Voice and say “Bench press 80 kilos 8 reps”; it fills the next set',
     '“Same, 6 reps”, “One more set” and “3 sets” work too — check the preview, then tap Add'
@@ -7938,7 +7944,41 @@ function voiceOriginalSpan(raw, chunk) {
 // text → { actions:[{name,isNew,kind,sets:[...],notes:[]}], warnings:[] }
 // Every set carries `src` hints ('same' | 'prev' | 'last') so the preview can say
 // where a value it filled in came from.
+// "…メモ <free text>" — everything after the keyword is a note, kept exactly as
+// said. 全体メモ / ワークアウトメモ / 今日のメモ go to the workout's notes; a plain
+// メモ goes to the exercise named before it (or the open one).
+const VOICE_NOTE_RE = /(全体の?メモ|ワークアウトの?メモ|今日の?メモ|セッションの?メモ|workout\s*notes?|session\s*notes?|overall\s*notes?|メモ|めも|ﾒﾓ|notes?|memo)[\s:：、,。.]*/i;
+const VOICE_NOTE_WORKOUT_RE = /^(全体|ワークアウト|今日|セッション|workout|session|overall)/i;
+function voiceSplitNote(text) {
+  const m = String(text || '').match(VOICE_NOTE_RE);
+  if (!m) return { before: text, note: null };
+  const before = text.slice(0, m.index);
+  const body = text.slice(m.index + m[0].length).replace(/^[\s:：、,。.]+/, '').trim();
+  return { before, note: { workout: VOICE_NOTE_WORKOUT_RE.test(m[1]), text: body } };
+}
+
 function voiceParse(text) {
+  const split = voiceSplitNote(text);
+  const res = voiceParseSets(split.before);
+  if (split.note) {
+    const n = split.note;
+    let target = 'workout', ex = null;
+    if (!n.workout) {
+      const named = res.actions.length ? res.actions[res.actions.length - 1].name : null;
+      ex = named || voiceDefaultExercise();
+      if (ex) target = 'ex';
+    }
+    res.note = { target, ex, text: n.text, auto: target };
+    // "ベンチプレス メモ …" names the exercise only to say where the note goes —
+    // don't also list it as an empty "add exercise" card.
+    if (target === 'ex') res.actions = res.actions.filter(x => !(x.name === ex && !x.sets.length));
+    // A bare "ベンチプレス メモ …" names the exercise only to say where the note goes.
+    if (!n.text) res.warnings.push({ type:'emptynote' });
+  }
+  return res;
+}
+
+function voiceParseSets(text) {
   const toks = voiceTokenize(text);
   const pool = voiceNamePool(), counts = voiceUseCounts();
   const groups = [];
@@ -8103,19 +8143,39 @@ function voiceBuildAction(gr, warnings) {
   return { name, isNew: !!gr.isNew, kind, implicit: !!gr.implicit, sets: outSets };
 }
 
+// Index of an exercise in today's log, adding it if it isn't there yet.
+function voiceEnsureExercise(name, isNew) {
+  for (let i = currentLog.exercises.length - 1; i >= 0; i--) if (currentLog.exercises[i].name === name) return i;
+  const exs = DB.exercises; if (!exs.includes(name)) { exs.push(name); DB.saveExercises(exs); }
+  currentLog.exercises.push(exerciseWithPlaceholders(name));
+  return currentLog.exercises.length - 1;
+}
+// Add a note: to an exercise (as a new entry in its note list) or to the workout.
+function voiceApplyNote(note) {
+  if (!note || !note.text) return -1;
+  if (note.target === 'workout' || !note.ex) {
+    const cur = (currentLog.notes || '').replace(/\s+$/, '');
+    currentLog.notes = cur ? cur + '\n' + note.text : note.text;
+    const ta = document.getElementById('log-notes');
+    if (ta) ta.value = currentLog.notes;
+    saveDraft();
+    return -1;
+  }
+  const ei = voiceEnsureExercise(note.ex, false);
+  const ex = currentLog.exercises[ei];
+  const list = exNotes(ex).slice();
+  while (list.length && !String(list[list.length - 1]).trim()) list.pop();   // reuse an empty note box
+  list.push(note.text);
+  setExNotes(ex, list);
+  voiceLastEx = note.ex;
+  return ei;
+}
+
 // Write parsed actions into today's log. Returns the index of the last exercise touched.
-function voiceApply(actions) {
+function voiceApply(actions, note) {
   let lastEi = -1, lastName = null, completed = false;
   for (const a of actions) {
-    let ei = -1;
-    for (let i = currentLog.exercises.length - 1; i >= 0; i--) if (currentLog.exercises[i].name === a.name) { ei = i; break; }
-    if (ei < 0) {
-      if (a.isNew || !DB.exercises.includes(a.name)) {
-        const exs = DB.exercises; if (!exs.includes(a.name)) { exs.push(a.name); DB.saveExercises(exs); }
-      }
-      currentLog.exercises.push(exerciseWithPlaceholders(a.name));
-      ei = currentLog.exercises.length - 1;
-    }
+    const ei = voiceEnsureExercise(a.name, a.isNew);
     const ex = currentLog.exercises[ei];
     const kind = exKind(a.name);
     for (const ps of a.sets) {
@@ -8130,11 +8190,17 @@ function voiceApply(actions) {
     lastEi = ei; lastName = a.name;
     voiceLastEx = a.name;
   }
+  const noteEi = voiceApplyNote(note);
+  if (noteEi >= 0) lastEi = noteEi;
   if (lastEi >= 0) {
     openEx = new Set([lastEi]);
     refreshExSection();
     applyLangSafe();
     setTimeout(() => document.getElementById(`ex-${lastEi}`)?.scrollIntoView({ behavior:'smooth', block:'start' }), 80);
+  } else if (note && note.target === 'workout' && note.text) {
+    setTimeout(() => document.getElementById('log-notes')?.scrollIntoView({ behavior:'smooth', block:'center' }), 80);
+  }
+  if (lastEi >= 0) {
     if (completed && lastName && !isStretch(lastName)) {
       const lastSet = actions[actions.length - 1].sets.slice(-1)[0];
       if (!lastSet || !lastSet.set.failed) autoStartRest(lastName);
@@ -8207,15 +8273,28 @@ function voicePreviewHTML(p) {
     if (w.type === 'noex') m = vt('Say an exercise name first — e.g. “Bench press 80 kilos 8 reps”', '最初に種目名を言ってください（例：「ベンチプレス 80キロ 8回」）');
     else if (w.type === 'unknown') m = vt(`Didn't catch “${w.word}” as an exercise`, `「${w.word}」は種目として認識できませんでした`);
     else if (w.type === 'bare') m = vt(`Numbers without a unit were ignored for ${exDisp(w.ex)}: ${w.nums.join(', ')}`, `${exDisp(w.ex)}：単位のない数字は無視しました（${w.nums.join('、')}）`);
+    else if (w.type === 'emptynote') m = '';
     else if (w.type === 'time-on-strength') m = vt(`${exDisp(w.ex)} is logged as weight × reps, so the time was ignored`, `${exDisp(w.ex)}は重量×回数の種目なので、時間は無視しました`);
     if (m) parts.push(`<div class="vc-warn">⚠ ${escHtml(m)}</div>`);
   }
-  if (!p.actions.length && !p.warnings.length) parts.push(`<div class="vc-muted" style="font-size:13px">${vt('Nothing to add yet', 'まだ追加できる内容がありません')}</div>`);
+  if (p.note) {
+    const n = p.note;
+    const dest = n.target === 'workout'
+      ? vt('Workout note', '全体メモ')
+      : `${vt('Note', 'メモ')} → ${escHtml(exDisp(n.ex))}`;
+    const canSwitch = n.target === 'workout' ? !!(n.ex || voiceDefaultExercise() || (p.actions[0] && p.actions[0].name)) : true;
+    const sw = canSwitch ? `<button class="vc-linkbtn" style="margin-left:auto" onclick="voiceSwitchNote()">${
+      n.target === 'workout' ? vt('Put on the exercise instead', '種目メモにする') : vt('Make it a workout note', '全体メモにする')}</button>` : '';
+    parts.push(`<div class="vc-card"><div class="vc-ex" style="display:flex;align-items:center;gap:8px">📝 ${dest}${sw}</div>
+      <div class="vc-set" style="white-space:pre-wrap">${n.text ? escHtml(n.text) : `<span class="vc-muted">${vt('(say the note after “note”)', '（「メモ」のあとに内容を話してください）')}</span>`}</div></div>`);
+  }
+  if (!p.actions.length && !p.warnings.length && !p.note) parts.push(`<div class="vc-muted" style="font-size:13px">${vt('Nothing to add yet', 'まだ追加できる内容がありません')}</div>`);
   return parts.join('');
 }
 
 function voiceSummaryText(p) {
-  if (!p || !p.actions.length) return '(nothing)';
+  if (!p || (!p.actions.length && !p.note)) return '(nothing)';
+  const noteTxt = p.note ? ` | note[${p.note.target === 'workout' ? 'workout' : p.note.ex}]: ${p.note.text}` : '';
   return p.actions.map(a => {
     const sets = a.sets.map(ps => {
       const s = ps.set;
@@ -8224,17 +8303,28 @@ function voiceSummaryText(p) {
       return v + (ps.count > 1 ? `*${ps.count}` : '');
     }).join(', ');
     return `${a.name}${a.isNew ? '(new)' : ''}: ${sets || '-'}`;
-  }).join(' | ');
+  }).join(' | ').concat(noteTxt).replace(/^ \| /, '');
 }
 
+let voiceNoteOverride = null;     // 'ex' | 'workout' — the user tapped the switch
+function voiceSwitchNote() {
+  if (!voiceParsed || !voiceParsed.note) return;
+  voiceNoteOverride = voiceParsed.note.target === 'workout' ? 'ex' : 'workout';
+  voiceRefreshPreview();
+}
 function voiceRefreshPreview() {
   const ta = document.getElementById('vc-text');
   if (!ta) return;
   voiceParsed = ta.value.trim() ? voiceParse(ta.value) : null;
+  if (voiceParsed && voiceParsed.note && voiceNoteOverride) {
+    const n = voiceParsed.note;
+    if (voiceNoteOverride === 'workout') n.target = 'workout';
+    else { n.ex = n.ex || (voiceParsed.actions[0] && voiceParsed.actions[0].name) || voiceDefaultExercise(); if (n.ex) n.target = 'ex'; }
+  }
   const pv = document.getElementById('vc-preview');
   if (pv) pv.innerHTML = voicePreviewHTML(voiceParsed);
   const btn = document.getElementById('vc-add');
-  if (btn) btn.disabled = !(voiceParsed && voiceParsed.actions.length);
+  if (btn) btn.disabled = !(voiceParsed && (voiceParsed.actions.length || (voiceParsed.note && voiceParsed.note.text)));
 }
 function voiceOnType() { clearTimeout(voiceParseT); voiceParseT = setTimeout(voiceRefreshPreview, 150); }
 
@@ -8247,6 +8337,7 @@ function voiceStatus(html, cls) {
 
 function openVoiceSheet() {
   if (editingWorkout) return;
+  voiceNoteOverride = null;
   const SR = voiceSRClass();
   document.getElementById('modal-content').innerHTML = `
   <div data-noi18n>
@@ -8265,8 +8356,8 @@ function openVoiceSheet() {
     <div id="vc-preview" style="margin-bottom:6px"></div>
     <details class="vc-help"><summary>${vt('What can I say?', '話し方の例')}</summary>
       <div>${vt(
-        '“Bench press 80 kilos 8 reps” · “Same, 6 reps” · “One more set” · “Squat 100 kilos 5 reps 3 sets” · “Pull-ups bodyweight 10 reps” · “Running 30 minutes 5 km” · “Hamstring stretch 30 seconds” · “Failed” marks the set as failed. Name nothing and it goes to the exercise that is open.',
-        '「ベンチプレス 80キロ 8回」「同じで6回」「もう1セット」「スクワット 100キロ 5回 3セット」「80の8」「懸垂 自重 10回」「ランニング 30分 5キロ」「ハムストのストレッチ 30秒」「失敗」で失敗セット。種目名を言わなければ、今開いている種目に入ります。')}</div>
+        '“Bench press 80 kilos 8 reps” · “Same, 6 reps” · “One more set” · “Squat 100 kilos 5 reps 3 sets” · “Pull-ups bodyweight 10 reps” · “Running 30 minutes 5 km” · “Hamstring stretch 30 seconds” · “Failed” marks the set as failed. Name nothing and it goes to the exercise that is open. Notes: “Bench press note wide grip” adds an exercise note, “Workout note shoulders felt heavy” adds to the workout notes.',
+        '「ベンチプレス 80キロ 8回」「同じで6回」「もう1セット」「スクワット 100キロ 5回 3セット」「80の8」「懸垂 自重 10回」「ランニング 30分 5キロ」「ハムストのストレッチ 30秒」「失敗」で失敗セット。種目名を言わなければ、今開いている種目に入ります。<br>📝 メモ：「ベンチプレス メモ グリップ広め」→ 種目メモ、「全体メモ 今日は肩が重い」→ ワークアウト全体のメモ。「80キロ8回 メモ 最後きつい」のようにセットと一緒でもOK。')}</div>
     </details>
     <div class="modal-action-bar">
       <button class="btn btn-secondary" style="flex:1" onclick="voiceClose()">${vt('Cancel', 'キャンセル')}</button>
@@ -8338,15 +8429,17 @@ function voiceClose() {
 function voiceConfirm() {
   const ta = document.getElementById('vc-text');
   voiceRefreshPreview();
-  if (!voiceParsed || !voiceParsed.actions.length) return;
+  if (!voiceParsed || !(voiceParsed.actions.length || (voiceParsed.note && voiceParsed.note.text))) return;
   try { if (voiceRec) voiceRec.abort(); } catch (e) {}
   voiceRec = null; voiceListening = false;
   voiceLogAdd({ text: ta.value.trim(), summary: voiceSummaryText(voiceParsed), result: 'added' });
   const p = voiceParsed;
   closeModal();
-  voiceApply(p.actions);
+  voiceApply(p.actions, p.note);
   const n = p.actions.reduce((s, a) => s + a.sets.reduce((x, ps) => x + ps.count, 0), 0);
-  showToast(n ? vt(`Added ${n} set${n !== 1 ? 's' : ''} 🎤`, `${n}セット追加しました 🎤`) : vt('Exercise added 🎤', '種目を追加しました 🎤'));
+  const noted = p.note && p.note.text;
+  showToast(n ? vt(`Added ${n} set${n !== 1 ? 's' : ''}${noted ? ' + note' : ''} 🎤`, `${n}セット${noted ? '＋メモ' : ''}を追加しました 🎤`)
+          : noted ? vt('Note added 📝', 'メモを追加しました 📝') : vt('Exercise added 🎤', '種目を追加しました 🎤'));
 }
 
 // ═══════════════════════════════════════════════════════
