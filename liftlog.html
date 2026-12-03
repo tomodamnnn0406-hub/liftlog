@@ -517,6 +517,33 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
   margin:12px -20px -20px;padding:14px 20px calc(14px + env(safe-area-inset-bottom));
   background:var(--card);border-top:1px solid var(--border);z-index:5}
 
+/* ── Voice input (v86) ── */
+.vc-mic{flex-shrink:0;width:56px;height:56px;border-radius:50%;border:2px solid var(--accent);
+  background:transparent;color:var(--accent);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.vc-mic.on{background:var(--accent);color:#fff;animation:restPulse 1.1s ease-in-out infinite}
+.vc-status{font-size:13px;color:var(--muted);line-height:1.4;min-height:18px}
+.vc-status.live{color:var(--accent);font-weight:600}
+.vc-status.warn{color:var(--red)}
+.vc-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:6px;
+  vertical-align:middle;animation:vcBlink 1s ease-in-out infinite}
+@keyframes vcBlink{50%{opacity:.25}}
+.vc-card{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.vc-ex{font-size:15px;font-weight:700;margin-bottom:4px}
+.vc-set{font-size:15px;padding:3px 0;font-variant-numeric:tabular-nums}
+.vc-src{font-size:10px;font-weight:600;color:var(--muted);border:1px solid var(--border);border-radius:6px;
+  padding:1px 5px;margin-left:5px;vertical-align:middle;white-space:nowrap}
+.vc-src.warn{color:var(--red);border-color:var(--red)}
+.vc-new{font-size:10px;font-weight:700;color:#fff;background:var(--accent);border-radius:6px;padding:2px 6px;margin-left:4px;vertical-align:middle}
+.vc-count{font-size:13px;font-weight:700;color:var(--accent);margin-left:4px}
+.vc-warn{font-size:12px;color:var(--red);margin:4px 0 8px}
+.vc-muted{color:var(--muted)}
+.vc-help{font-size:12px;color:var(--muted);margin:6px 0 2px}
+.vc-help summary{cursor:pointer;color:var(--accent);font-weight:600;padding:4px 0}
+.vc-help div{line-height:1.6;padding-top:4px}
+.vc-linkbtn{background:none;border:none;color:var(--muted);font-size:12px;font-family:inherit;cursor:pointer;padding:4px 0;text-decoration:underline}
+.log-action-bar .vc-bar-btn{flex:0 0 auto;gap:5px;padding-left:14px;padding-right:14px;border-color:var(--accent);color:var(--accent);white-space:nowrap}
+
 /* ── Scroll-to-top FAB ── */
 #scroll-top-fab{position:fixed;right:16px;
   bottom:calc(138px + env(safe-area-inset-bottom));
@@ -1044,7 +1071,7 @@ const I18N = {
     "Skip — don't tag a muscle":'スキップ（筋肉を指定しない）',"Skip — don't tag muscles":'スキップ（筋肉を指定しない）',
     'Skip':'スキップ','Done':'完了','Done ✓':'完了 ✓','Next →':'次へ →','Next: Pick Muscle →':'次へ：筋肉を選択 →',
     'Create':'作成','+ Create Template':'＋ テンプレートを作成','Delete Template':'テンプレートを削除',
-    'Clear':'クリア','Clear stats':'データを消去','Add your stats':'データを追加','Add Set':'セットを追加','+ Add Set':'＋ セットを追加',
+    'Voice':'音声','Clear':'クリア','Clear stats':'データを消去','Add your stats':'データを追加','Add Set':'セットを追加','+ Add Set':'＋ セットを追加',
     '+ Add past':'＋ 過去の記録を追加','+ Add your first exercise':'＋ 最初の種目を追加','Add a past achievement':'過去の達成を追加',
     'Add to Achieved 🏆':'達成済みに追加 🏆','Choose Backup File':'バックアップファイルを選択',
     'Back up':'バックアップ','Back up now':'今すぐバックアップ','Back up your data':'データをバックアップ','Backup your data':'データをバックアップ',
@@ -1378,6 +1405,8 @@ const I18N = {
     'Another note… (a specific set, form cue, etc.)':'別のメモ…（特定のセット、フォームの気づきなど）',
     '+ Add note':'+ メモを追加','Delete this note?':'このメモを削除しますか？','Delete note':'メモを削除',
     'Exercise notes can now be multi-line, and you can add as many as you like':'種目メモが複数行に対応し、いくつでも追加できるように',
+    'Log by voice — tap 🎤 Voice and say “Bench press 80 kilos 8 reps”; it fills the next set':'音声で記録 — 🎤「音声」をタップして「ベンチプレス 80キロ 8回」と話すと、次のセットに入力されます',
+    '“Same, 6 reps”, “One more set” and “3 sets” work too — check the preview, then tap Add':'「同じで6回」「もう1セット」「3セット」もOK — プレビューを確認して「追加する」をタップ',
     'The template editor keeps its Save button pinned at the bottom — no scrolling to find it':'テンプレート編集の保存ボタンが下部に固定 — スクロールして探す必要がなくなりました',
     'Template exercises are edited exactly like the log — a set table you can add to, row by row':'テンプレートの種目編集が記録画面と同じレイアウトに — セットを1行ずつ追加できます',
     'The session picker now lists your templates; pick one or several for the day':'セッション選択がテンプレート一覧に — その日のテンプレートを1つ以上選べます',
@@ -1870,10 +1899,14 @@ function allExerciseNames() {
 // phone silently. This surfaces it: a home-screen badge, a local notification
 // and a "what's new" banner, so an update is never invisible.
 // ═══════════════════════════════════════════════════════
-const APP_VERSION = 85;
+const APP_VERSION = 86;
 
 // Release notes, newest first. Keys are version numbers.
 const WHATS_NEW = {
+  86: [
+    'Log by voice — tap 🎤 Voice and say “Bench press 80 kilos 8 reps”; it fills the next set',
+    '“Same, 6 reps”, “One more set” and “3 sets” work too — check the preview, then tap Add'
+  ],
   85: [
     'The template editor keeps its Save button pinned at the bottom — no scrolling to find it'
   ],
@@ -3600,7 +3633,11 @@ function renderLog() {
   <div style="height:64px"></div>
 
   <div class="log-action-bar" id="tour-finish">
-    <button class="btn btn-secondary" style="flex:1" onclick="clearLog()">Clear</button>
+    <button class="btn btn-secondary" style="flex:0 0 auto;padding-left:16px;padding-right:16px" onclick="clearLog()">Clear</button>
+    <button class="btn btn-secondary vc-bar-btn" id="voice-btn" onclick="openVoiceSheet()" aria-label="Log by voice">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><line x1="12" y1="18" x2="12" y2="22"/></svg>
+      Voice
+    </button>
     <button class="btn btn-primary" style="flex:2" onclick="saveWorkout()">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
         <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
@@ -7621,6 +7658,695 @@ function deleteGoal(id) {
   DB.saveGoals(DB.goals.filter(g=>g.id!==id));
   closeModal();
   renderGoals();
+}
+
+// ═══════════════════════════════════════════════════════
+// VOICE INPUT (v86)
+// Say "ベンチプレス 80キロ 8回" → it fills the next set. Speech → text comes from
+// the Web Speech API when the browser offers it, otherwise from the iOS keyboard's
+// own dictation mic. Text → sets is a plain rule-based parser (no network, no AI),
+// and nothing is written until the user taps Add on the preview.
+// ═══════════════════════════════════════════════════════
+
+// Short names people actually say → stored exercise name. Only consulted when
+// nothing in the library matches the spoken word directly.
+const VOICE_ALIASES = {
+  'ベンチ':'Bench Press', 'bench':'Bench Press',
+  'デッド':'Deadlift', 'デッドリフト':'Deadlift',
+  'チンニング':'Pull-up', '懸垂':'Pull-up', 'プルアップ':'Pull-up', 'pullup':'Pull-up', 'pullups':'Pull-up',
+  '腕立テ':'Push-up', 'プッシュアップ':'Push-up', 'pushup':'Push-up', 'pushups':'Push-up',
+  'ディップ':'Dip', 'ラットプル':'Lat Pulldown', 'latpull':'Lat Pulldown',
+  'ブルガリアン':'Bulgarian Split Squat', 'ルーマニアン':'Romanian Deadlift', 'rdl':'Romanian Deadlift',
+  'ohp':'Overhead Press', 'ショルプレ':'Dumbbell Shoulder Press', 'サイド':'Lateral Raise',
+  'レッグエクステ':'Leg Extension', 'ヒップスラ':'Hip Thrust', 'squat':'Squat', 'squats':'Squat',
+  'ラン':'Running', 'ランニング':'Running', 'ウォーキング':'Incline Walk',
+  'トレミ':'Treadmill', 'バイク':'Stationary Bike', 'エアロバイク':'Stationary Bike'
+};
+
+// Hiragana → katakana, full-width → half-width, half-width kana → full-width,
+// lower-case, and drop spaces / punctuation that don't separate numbers.
+function voiceCompact(s) {
+  let x = String(s || '');
+  x = x.replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  x = x.replace(/　/g, ' ');
+  for (let i = 0; i < _KANA_HALF.length; i += 2) x = x.split(_KANA_HALF.substr(i, 2)).join(_KANA_FULL[i / 2]);
+  x = x.replace(/[ｦ-ﾝ]/g, c => { const i = _KANA_S_H.indexOf(c); return i >= 0 ? _KANA_S_F[i] : c; });
+  x = x.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+  x = x.toLowerCase();
+  x = x.replace(/㎏/g, 'kg').replace(/㎞/g, 'km');
+  // A space between two numbers is a separator ("80 8"); keep it as a marker.
+  x = x.replace(/(\d)\s+(?=\d)/g, '$1|');
+  x = x.replace(/[ー―‐\-・･·\s'’"“”()（）\/!?！？]/g, '');
+  x = x.replace(/[、。,]/g, '|');
+  x = x.replace(/(\d)\.(?!\d)/g, '$1|');       // a full stop after a number
+  return x;
+}
+
+// Kanji numerals → digits: 八十 → 80, 百二十 → 120, 一 → 1. "点"/"テン" between
+// digits is a decimal point, "半" after a value is +0.5.
+function voiceKanjiNums(x) {
+  const D = { '〇':0,'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'両':2 };
+  x = x.replace(/[〇零一二三四五六七八九十百千両]+/g, run => {
+    if (run === '両') return run;
+    let total = 0, cur = 0, any = false;
+    for (const c of run) {
+      if (c in D) { cur = cur * 10 + D[c]; any = true; }
+      else {
+        const m = c === '十' ? 10 : c === '百' ? 100 : 1000;
+        total += (cur || 1) * m; cur = 0; any = true;
+      }
+    }
+    return any ? String(total + cur) : run;
+  });
+  x = x.replace(/(\d)(?:点|テン)(\d)/g, '$1.$2');
+  return x;
+}
+
+const VOICE_FILLER_EDGE = [
+  'ラスト','最後','サイゴ','ファースト','最初','次ノセット','ヤリマシタ','シマシタ','オネガイ','クダサイ','ソレカラ','ツギハ','ツギ','次ハ','次','エート','エット','アノー','アノ','アト',
+  '追加','記録','シテ','デス','マス','ヤッタ','シタ','ヲ','ハ','デ','ト','ニ','ガ','モ','ノ','ヘ','ネ','ヨ','カナ',
+  'セット目','回目','番目','目',
+  'last','first','then','and','next','with','at','of','for','set','sets','add','log','please','did','do','i','the','a','x'
+];
+
+// Strip particles / fillers from both ends of a word chunk.
+function voiceTrimChunk(c) {
+  let prev;
+  do {
+    prev = c;
+    for (const f of VOICE_FILLER_EDGE) {
+      if (c.startsWith(f) && c.length > f.length) c = c.slice(f.length);
+      if (c.endsWith(f) && c.length > f.length) c = c.slice(0, -f.length);
+      if (c === f) c = '';
+    }
+  } while (c !== prev && c);
+  return c;
+}
+
+// Exercise names this parser knows, with their compacted English / Japanese forms.
+function voiceNamePool() {
+  const names = new Set(allExerciseNames());
+  for (const e of currentLog.exercises) names.add(e.name);
+  const pool = [];
+  for (const n of names) {
+    const forms = new Set();
+    const add = s => { const v = voiceCompact(s).replace(/[|.]/g, ''); if (v.length >= 2) forms.add(v); };
+    add(n);
+    const ja = exJa(n);
+    if (ja && ja !== n) {
+      add(ja);
+      // 懸垂（プルアップ） → also 懸垂 and プルアップ on their own
+      const m = ja.match(/^(.+?)[（(](.+?)[）)]$/);
+      if (m) { add(m[1]); add(m[2]); }
+    }
+    pool.push({ name: n, forms: [...forms] });
+  }
+  return pool;
+}
+
+// How often each exercise appears in history — breaks ties between partial matches.
+function voiceUseCounts() {
+  const c = {};
+  for (const w of DB.workouts) for (const e of w.exercises) c[e.name] = (c[e.name] || 0) + 1;
+  return c;
+}
+
+// Resolve one word chunk to an exercise. Returns {name, isNew} or null.
+function voiceResolveName(chunk, pool, counts) {
+  if (!chunk || chunk.length < 2) return null;
+  if (/^[a-z]$/.test(chunk)) return null;
+  const inLog = new Set(currentLog.exercises.map(e => e.name));
+  const score = n => (inLog.has(n) ? 1e6 : 0) + (counts[n] || 0);
+  // 1. A full name said inside the chunk — the longest wins (インクラインベンチプレス > ベンチプレス).
+  let best = null, bestLen = 0, bestForm = '';
+  for (const p of pool) for (const f of p.forms) {
+    if (f.length < 2 || (/^[a-z]+$/.test(f) && f.length < 3)) continue;
+    if (chunk.includes(f) && (f.length > bestLen || (f.length === bestLen && score(p.name) > score(best.name)))) {
+      best = p; bestLen = f.length; bestForm = f;
+    }
+  }
+  if (best && bestLen >= Math.min(chunk.length, 3)) {
+    // Words left over around the match may point to a more specific exercise.
+    const left = chunk.split(bestForm).map(voiceTrimChunk).filter(w => w.length >= 2);
+    if (left.length) {
+      const narrower = pool.filter(p => p !== best && p.forms.some(f => f.includes(bestForm) && left.every(w => f.includes(w))));
+      if (narrower.length) {
+        narrower.sort((a, b) => score(b.name) - score(a.name));
+        return { name: narrower[0].name, isNew: false };
+      }
+    }
+    return { name: best.name, isNew: false };
+  }
+  // 2. The chunk is the start / part of a name (ベンチ → Bench Press) — prefer what's in today's log.
+  const partial = pool.filter(p => p.forms.some(f => f.includes(chunk)));
+  if (partial.length) {
+    partial.sort((a, b) => {
+      const sa = score(a.name), sb = score(b.name);
+      if (sa !== sb) return sb - sa;
+      const pa = a.forms.some(f => f.startsWith(chunk)) ? 0 : 1, pb = b.forms.some(f => f.startsWith(chunk)) ? 0 : 1;
+      if (pa !== pb) return pa - pb;
+      return Math.min(...a.forms.map(f => f.length)) - Math.min(...b.forms.map(f => f.length));
+    });
+    return { name: partial[0].name, isNew: false };
+  }
+  if (best) return { name: best.name, isNew: false };
+  // 3. A known nickname.
+  const alias = VOICE_ALIASES[chunk];
+  if (alias) {
+    const hit = pool.find(p => p.name === alias);
+    return { name: hit ? hit.name : alias, isNew: !hit };
+  }
+  return null;
+}
+
+// Number + unit patterns, tried in order at each position of the compacted text.
+const VOICE_NUM = '(\\d+(?:\\.\\d+)?)';
+const VOICE_TOKENS = [
+  // 80×8, 80かける8, 80の8, 80 by 8, 80 for 8, 80キロ×8
+  { re: new RegExp('^' + VOICE_NUM + '(kg|キロ|lbs?|ポンド)?(?:x|×|\\*|カケル|ノ|by|for)' + VOICE_NUM + '(?:回|レップス?|reps?|カイ)?'),
+    mk: m => ({ t:'mul', w:+m[1], wu:m[2] || '', r:+m[3] }) },
+  { re: /^(?:時速|速度|スピード|speed)(\d+(?:\.\d+)?)(?:km|キロ|kph)?/,       mk: m => ({ t:'spd', v:+m[1] }) },
+  { re: /^(?:傾斜|インクライン|incline)(\d+(?:\.\d+)?)(?:%|パーセント)?/,     mk: m => ({ t:'inc', v:+m[1] }) },
+  { re: new RegExp('^' + VOICE_NUM + '(?:kcal|キロカロリー|カロリー|cal|calories)'), mk: m => ({ t:'kcal', v:+m[1] }) },
+  { re: new RegExp('^' + VOICE_NUM + '(?:km|キロメートル|kilometers?)(半)?'),  mk: m => ({ t:'km', v:+m[1] + (m[2] ? .5 : 0) }) },
+  { re: new RegExp('^' + VOICE_NUM + '(?:kg|キログラム|キロ|kilograms?|kilos?)(半)?'), mk: m => ({ t:'kilo', v:+m[1] + (m[2] ? .5 : 0) }) },
+  { re: new RegExp('^' + VOICE_NUM + '(?:lbs?|ポンド|pounds?)'),               mk: m => ({ t:'w', v:+m[1], u:'lbs' }) },
+  { re: new RegExp('^' + VOICE_NUM + '(?:セット目|回目|番目|set目)'),           mk: () => ({ t:'skip' }) },
+  { re: new RegExp('^' + VOICE_NUM + '(?:回|レップス?|reps?|カイ|times)'),       mk: m => ({ t:'r', v:+m[1] }) },
+  { re: new RegExp('^' + VOICE_NUM + '(?:セット|sets?)'),                       mk: m => ({ t:'n', v:+m[1] }) },
+  { re: new RegExp('^' + VOICE_NUM + '(?:分|mins?|minutes?)(半)?(?:' + VOICE_NUM + '(?:秒|secs?|seconds?))?'),
+    mk: m => ({ t:'min', v:+m[1] + (m[2] ? .5 : 0) + (m[3] ? +m[3] / 60 : 0) }) },
+  { re: new RegExp('^' + VOICE_NUM + '(?:秒|secs?|seconds?)'),                  mk: m => ({ t:'sec', v:+m[1] }) },
+  { re: new RegExp('^' + VOICE_NUM),                                             mk: m => ({ t:'num', v:+m[1] }) }
+];
+// Keyword flags (checked on word chunks, after numbers are taken out).
+const VOICE_FLAGS = [
+  { re: /モウ1(?:セット|回|本|ツ)|モウイッカイ|モウイチド|onemore|another(?:set|one)?|sameagain|again/, f:'again' },
+  { re: /同ジ(?:重サ|重量|ウェイト)?|オナジ|same(?:weight)?/, f:'same' },
+  { re: /自重|bodyweight|bw/, f:'bw' },
+  { re: /失敗|潰レタ|ツブレタ|フェイル|failed|fail/, f:'fail' }
+];
+
+// Turn compacted text into a flat token list: numbers, names and flags in order.
+function voiceTokenize(text) {
+  let x = voiceKanjiNums(voiceCompact(text));
+  VOICE_FLAGS.forEach((fl, k) => { x = x.replace(new RegExp(fl.re.source, 'g'), '\u0001' + k); });
+  const toks = [];
+  let i = 0, word = '';
+  const flushWord = () => {
+    const w = word; word = '';
+    if (w) toks.push({ t:'word', v: w });
+  };
+  while (i < x.length) {
+    const rest = x.slice(i);
+    if (rest[0] === '|') { flushWord(); toks.push({ t:'sep' }); i++; continue; }
+    if (rest[0] === '\u0001') { flushWord(); toks.push({ t:'flag', f: VOICE_FLAGS[+rest[1]].f }); i += 2; continue; }
+    let hit = null;
+    if (/^[\d]/.test(rest) || /^(?:時速|速度|スピード|speed|傾斜|インクライン\d|incline)/.test(rest)) {
+      for (const tk of VOICE_TOKENS) {
+        if (tk.re.source.includes('インクライン') && !/^(?:傾斜|インクライン|incline)\d/.test(rest)) continue;
+        const m = rest.match(tk.re);
+        if (m && m[0].length) { hit = { tok: tk.mk(m), len: m[0].length }; break; }
+      }
+    }
+    if (hit) { flushWord(); if (hit.tok.t !== 'skip') toks.push(hit.tok); i += hit.len; }
+    else { word += rest[0]; i++; }
+  }
+  flushWord();
+  return toks;
+}
+
+// The exercise the user most likely means when they don't name one.
+function voiceDefaultExercise() {
+  if (voiceLastEx && currentLog.exercises.some(e => e.name === voiceLastEx)) return voiceLastEx;
+  const open = [...openEx].filter(i => currentLog.exercises[i]);
+  if (open.length) return currentLog.exercises[open[0]].name;
+  const n = currentLog.exercises.length;
+  return n ? currentLog.exercises[n - 1].name : null;
+}
+let voiceLastEx = null;
+
+// Is a stored set row still empty (only placeholders, nothing entered)?
+function voiceRowEmpty(s, kind) {
+  if (kind === 'cardio')  return !s.speed && !s.mins && !s.km;
+  if (kind === 'stretch') return !s.secs;
+  return !s.weight && !s.reps;
+}
+// Last set the user actually filled for this exercise today (any kind).
+function voiceLastFilled(name) {
+  const ex = [...currentLog.exercises].reverse().find(e => e.name === name);
+  if (!ex) return null;
+  const kind = exKind(name);
+  for (let i = ex.sets.length - 1; i >= 0; i--) if (!voiceRowEmpty(ex.sets[i], kind)) return ex.sets[i];
+  return null;
+}
+// The placeholder (last-time) values the next empty row would show.
+function voiceNextPlaceholder(name) {
+  const ex = [...currentLog.exercises].reverse().find(e => e.name === name);
+  const kind = exKind(name);
+  if (ex) { const row = ex.sets.find(s => voiceRowEmpty(s, kind)); if (row) return row; }
+  const fresh = exerciseWithPlaceholders(name);
+  return fresh.sets[0] || {};
+}
+
+const voiceR1 = v => Math.round(v * 10) / 10;
+function voiceWeightToDisplay(v, saidUnit) {
+  const to = DB.unit;
+  if (saidUnit === 'kg' && to === 'lbs') return voiceR1(v * KG_TO_LBS);
+  if (saidUnit === 'lbs' && to === 'kg') return voiceR1(v / KG_TO_LBS);
+  return v;
+}
+
+// A new exercise name should keep how it was said (ケーブルプルスルー, not the
+// compacted ケブルプルスル): find the stretch of the raw text that compacts to it.
+function voiceOriginalSpan(raw, chunk) {
+  const s = String(raw || '');
+  for (let i = 0; i < s.length; i++) {
+    if (!voiceCompact(s[i]) ) continue;
+    for (let j = i + 1; j <= s.length; j++) {
+      const c = voiceKanjiNums(voiceCompact(s.slice(i, j)));
+      if (c === chunk) {
+        let k = j; while (k < s.length && /[ー―‐]/.test(s[k])) k++;   // a trailing long-vowel mark
+        return s.slice(i, k).trim();
+      }
+      if (c.length > chunk.length) break;
+    }
+  }
+  return chunk;
+}
+
+// text → { actions:[{name,isNew,kind,sets:[...],notes:[]}], warnings:[] }
+// Every set carries `src` hints ('same' | 'prev' | 'last') so the preview can say
+// where a value it filled in came from.
+function voiceParse(text) {
+  const toks = voiceTokenize(text);
+  const pool = voiceNamePool(), counts = voiceUseCounts();
+  const groups = [];
+  const warnings = [];
+  let g = null;
+  const newGroup = (name, isNew) => { g = { name, isNew, items: [], flags: new Set() }; groups.push(g); };
+  for (const tk of toks) {
+    if (tk.t === 'word') {
+      const chunk = voiceTrimChunk(tk.v);
+      if (!chunk) continue;
+      const r = voiceResolveName(chunk, pool, counts);
+      if (r) { newGroup(r.name, r.isNew); continue; }
+      // Not a known exercise. Treat a real word as a NEW exercise name only if it
+      // is followed by numbers (decided later); remember it for now.
+      newGroup(null, false); g.unknown = chunk;
+      continue;
+    }
+    if (!g) newGroup(undefined, false);       // numbers before any name → default exercise
+    g.items.push(tk);
+  }
+  // Drop "unknown" groups that carry no numbers — they were fillers, not names.
+  const out = [];
+  for (const gr of groups) {
+    if (gr.name === null) {
+      const hasData = gr.items.some(t => t.t !== 'sep');
+      if (!hasData) { if (gr.unknown && gr.unknown.length >= 2) warnings.push({ type:'unknown', word: gr.unknown }); continue; }
+      gr.name = voiceOriginalSpan(text, gr.unknown); gr.isNew = true;
+    }
+    if (gr.name === undefined) {
+      gr.name = voiceDefaultExercise();
+      if (!gr.name) { warnings.push({ type:'noex' }); continue; }
+      gr.implicit = true;
+    }
+    out.push(gr);
+  }
+  // Merge consecutive groups for the same exercise.
+  const merged = [];
+  for (const gr of out) {
+    const prev = merged[merged.length - 1];
+    if (prev && prev.name === gr.name) { prev.items.push({ t:'sep' }, ...gr.items); continue; }
+    merged.push(gr);
+  }
+  const actions = merged.map(gr => voiceBuildAction(gr, warnings));
+  return { actions: actions.filter(Boolean), warnings, tokens: toks };
+}
+
+function voiceBuildAction(gr, warnings) {
+  const name = gr.name;
+  const kind = exKind(name);
+  const sets = [];
+  let cur = {};
+  let curFlags = new Set();
+  const push = () => {
+    if (Object.keys(cur).length || curFlags.size) { cur.flags = curFlags; sets.push(cur); }
+    cur = {}; curFlags = new Set();
+  };
+  const field = (k, v) => { if (cur[k] != null) push(); cur[k] = v; };
+  for (const tk of gr.items) {
+    switch (tk.t) {
+      case 'sep':  break;
+      case 'flag':
+        if (tk.f === 'again' && (Object.keys(cur).length)) push();
+        curFlags.add(tk.f); break;
+      case 'mul':  if (cur.w != null || cur.r != null) push();
+                   cur.w = tk.w; cur.wu = tk.wu === 'lbs' || tk.wu === 'lb' || tk.wu === 'ポンド' ? 'lbs' : tk.wu ? 'kg' : ''; cur.r = tk.r; break;
+      case 'w':    field('w', tk.v); cur.wu = tk.u; break;
+      case 'kilo': if (kind === 'cardio') field('km', tk.v); else { field('w', tk.v); cur.wu = 'kg'; } break;
+      case 'km':   if (kind === 'cardio') field('km', tk.v); else { field('w', tk.v); cur.wu = 'kg'; } break;
+      case 'r':    field('r', tk.v); break;
+      case 'n':
+        if (!Object.keys(cur).length && !curFlags.size && sets.length) sets[sets.length - 1].count = tk.v;
+        else cur.count = tk.v;
+        break;
+      case 'min':  field('min', tk.v); break;
+      case 'sec':  field('sec', tk.v); break;
+      case 'spd':  field('spd', tk.v); break;
+      case 'inc':  field('inc', tk.v); break;
+      case 'kcal': field('kcal', tk.v); break;
+      case 'num':  (cur.bare = cur.bare || []).push(tk.v); if (cur.bare.length > 2) { const x = cur.bare.pop(); push(); cur.bare = [x]; } break;
+    }
+  }
+  push();
+  // Resolve each raw set into a stored-shape set.
+  const outSets = [];
+  let prevOut = null;
+  for (const s of sets) {
+    const flags = s.flags || new Set();
+    const bare = s.bare || [];
+    const res = { flags: [...flags], src: {} };
+    if (kind === 'cardio') {
+      let mins = s.min != null ? s.min : (s.sec != null ? s.sec / 60 : null);
+      const set = { speed:'', mins:'', km:'' };
+      if (s.spd != null) set.speed = String(s.spd);
+      if (mins != null) set.mins = String(r2(mins));
+      if (s.km != null) set.km = String(s.km);
+      if (s.inc != null) set.incline = String(s.inc);
+      if (s.kcal != null) set.kcal = String(s.kcal);
+      if (bare.length) warnings.push({ type:'bare', ex: name, nums: bare });
+      if (flags.has('again') && !set.speed && !set.mins && !set.km) {
+        const last = prevOut ? prevOut.set : voiceLastFilled(name);
+        if (last) { Object.assign(set, { speed:last.speed || '', mins:last.mins || '', km:last.km || '' }); res.src.all = 'prev'; }
+      }
+      if (set.speed && set.mins && !set.km) cardioSolve(set, 'speed');
+      else if (set.km && set.mins && !set.speed) cardioSolve(set, 'km');
+      else if (set.speed && set.km && !set.mins) cardioSolve(set, 'km');
+      if (!set.speed && !set.mins && !set.km) continue;
+      res.set = set;
+    } else if (kind === 'stretch') {
+      let secs = s.sec != null ? s.sec : s.min != null ? s.min * 60 : (bare.length ? bare[0] : null);
+      if (secs == null && flags.has('again')) {
+        const last = prevOut ? prevOut.set : voiceLastFilled(name);
+        if (last && last.secs) { secs = +last.secs; res.src.secs = 'prev'; }
+      }
+      if (secs == null) continue;
+      res.set = { secs: String(Math.round(secs)) };
+    } else {
+      let w = s.w != null ? voiceWeightToDisplay(s.w, s.wu) : null, r = s.r != null ? s.r : null;
+      // Bare numbers: two → weight, reps; one → whichever is missing.
+      if (bare.length >= 2 && w == null && r == null) { w = bare[0]; r = bare[1]; }
+      else if (bare.length === 1) {
+        if (w != null && r == null) r = bare[0];
+        else if (r != null && w == null) w = bare[0];
+        else if (w == null && r == null) {
+          // A lone number: reps if small and a weight is known, else weight.
+          const ref = prevOut ? prevOut.set.weight : (voiceLastFilled(name)?.weight || voiceNextPlaceholder(name).phW);
+          if (bare[0] <= 30 && Number.isInteger(bare[0]) && (ref || flags.has('same') || flags.has('bw'))) r = bare[0];
+          else w = bare[0];
+        }
+      }
+      if (s.sec != null || s.min != null) warnings.push({ type:'time-on-strength', ex: name });
+      const last = prevOut ? prevOut.set : voiceLastFilled(name);
+      const ph = voiceNextPlaceholder(name);
+      const set = { weight:'', reps:'' };
+      if (flags.has('bw')) {
+        const bw = DB.profile.bodyweight;
+        if (bw) { set.weight = String(bw); set._bw = true; res.src.weight = 'bw'; }
+        else { set._bw = true; res.src.weight = 'bw-missing'; }
+      }
+      if (flags.has('again') && w == null && r == null && last) {
+        set.weight = last.weight || ''; set.reps = last.reps || ''; if (last._bw) set._bw = true;
+        res.src.all = 'prev';
+      }
+      if (w != null) set.weight = String(w);
+      if (r != null) set.reps = String(r);
+      // Fill whatever is still missing: this session's previous set first, then last time.
+      if (!set.weight && !set._bw) {
+        if (last && last.weight) { set.weight = String(last.weight); if (last._bw) set._bw = true; res.src.weight = flags.has('same') ? 'same' : 'prev'; }
+        else if (ph.phW) { set.weight = String(ph.phW); res.src.weight = 'last'; }
+      }
+      if (!set.reps && set.weight) {
+        if (last && last.reps) { set.reps = String(last.reps); res.src.reps = 'prev'; }
+        else if (ph.phR) { set.reps = String(ph.phR); res.src.reps = 'last'; }
+      }
+      if (flags.has('fail')) set.failed = true;
+      if (!set.weight && !set.reps) continue;
+      res.set = set;
+    }
+    res.count = Math.max(1, Math.min(10, Math.round(s.count || 1)));
+    outSets.push(res);
+    prevOut = res;
+  }
+  return { name, isNew: !!gr.isNew, kind, implicit: !!gr.implicit, sets: outSets };
+}
+
+// Write parsed actions into today's log. Returns the index of the last exercise touched.
+function voiceApply(actions) {
+  let lastEi = -1, lastName = null, completed = false;
+  for (const a of actions) {
+    let ei = -1;
+    for (let i = currentLog.exercises.length - 1; i >= 0; i--) if (currentLog.exercises[i].name === a.name) { ei = i; break; }
+    if (ei < 0) {
+      if (a.isNew || !DB.exercises.includes(a.name)) {
+        const exs = DB.exercises; if (!exs.includes(a.name)) { exs.push(a.name); DB.saveExercises(exs); }
+      }
+      currentLog.exercises.push(exerciseWithPlaceholders(a.name));
+      ei = currentLog.exercises.length - 1;
+    }
+    const ex = currentLog.exercises[ei];
+    const kind = exKind(a.name);
+    for (const ps of a.sets) {
+      for (let k = 0; k < ps.count; k++) {
+        const row = ex.sets.find(s => voiceRowEmpty(s, kind));
+        const data = { ...ps.set };
+        if (row) Object.assign(row, data);
+        else ex.sets.push(data);
+        completed = true;
+      }
+    }
+    lastEi = ei; lastName = a.name;
+    voiceLastEx = a.name;
+  }
+  if (lastEi >= 0) {
+    openEx = new Set([lastEi]);
+    refreshExSection();
+    applyLangSafe();
+    setTimeout(() => document.getElementById(`ex-${lastEi}`)?.scrollIntoView({ behavior:'smooth', block:'start' }), 80);
+    if (completed && lastName && !isStretch(lastName)) {
+      const lastSet = actions[actions.length - 1].sets.slice(-1)[0];
+      if (!lastSet || !lastSet.set.failed) autoStartRest(lastName);
+    }
+  }
+  return lastEi;
+}
+
+// ── Voice log (kept so a gym session's misses can be reviewed afterwards) ──
+function voiceLogAll() { try { return JSON.parse(localStorage.getItem('ll_voice_log') || '[]'); } catch (e) { return []; } }
+function voiceLogAdd(entry) {
+  const l = voiceLogAll(); l.push({ ts: new Date().toISOString(), ...entry });
+  try { localStorage.setItem('ll_voice_log', JSON.stringify(l.slice(-80))); } catch (e) {}
+}
+function voiceLogCopy() {
+  const lines = voiceLogAll().map(e => `${e.ts.slice(5,16).replace('T',' ')}  [${e.result}]  「${e.text}」 → ${e.summary || ''}`);
+  const txt = lines.join('\n') || '(empty)';
+  const done = () => showToast(vt('Voice log copied 📋', '音声の履歴をコピーしました 📋'));
+  try { navigator.clipboard.writeText(txt).then(done, () => { prompt('', txt); }); } catch (e) { prompt('', txt); }
+}
+
+// ── UI ─────────────────────────────────────────────────
+const vt = (en, ja) => DB.lang === 'ja' ? ja : en;
+let voiceRec = null, voiceListening = false, voiceParsed = null, voiceParseT = null;
+
+function voiceSRClass() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
+
+function voiceSetSummary(a, ps) {
+  const s = ps.set, unit = DB.unit;
+  const tag = k => {
+    const v = ps.src[k] || ps.src.all;
+    if (v === 'same' || v === 'prev') return `<span class="vc-src">${vt('same as before', '前と同じ')}</span>`;
+    if (v === 'last') return `<span class="vc-src">${vt('last time', '前回の値')}</span>`;
+    if (v === 'bw') return `<span class="vc-src">${vt('body weight', '自重')}</span>`;
+    if (v === 'bw-missing') return `<span class="vc-src warn">${vt('no body weight set', '体重が未設定')}</span>`;
+    return '';
+  };
+  let txt;
+  if (a.kind === 'cardio') {
+    const bits = [];
+    if (s.km) bits.push(`${s.km}km`);
+    if (s.mins) bits.push(fmtMins(+s.mins));
+    if (s.speed) bits.push(`${s.speed}km/h`);
+    if (s.incline) bits.push(`${vt('incline', '傾斜')} ${s.incline}`);
+    if (s.kcal) bits.push(`${s.kcal}kcal`);
+    txt = bits.join(' · ') + tag('all');
+  } else if (a.kind === 'stretch') {
+    txt = fmtDuration(+s.secs) + tag('secs');
+  } else {
+    const w = s.weight ? `${s.weight}${unit}` : (s._bw ? 'BW' : '—');
+    txt = `<b>${w}</b>${tag('weight')} × <b>${s.reps || '—'}</b>${tag('reps')}${s.failed ? ` <span class="vc-src warn">${vt('failed', '失敗')}</span>` : ''}`;
+  }
+  return txt + (ps.count > 1 ? ` <span class="vc-count">× ${ps.count} ${vt('sets', 'セット')}</span>` : '');
+}
+
+function voicePreviewHTML(p) {
+  if (!p) return '';
+  const parts = [];
+  for (const a of p.actions) {
+    const disp = escHtml(exDisp(a.name));
+    const flag = a.isNew ? `<span class="vc-new">${vt('NEW exercise', '新しい種目')}</span>`
+               : a.implicit ? `<span class="vc-src">${vt('current exercise', '今の種目')}</span>` : '';
+    const rows = a.sets.length
+      ? a.sets.map(ps => `<div class="vc-set">${voiceSetSummary(a, ps)}</div>`).join('')
+      : `<div class="vc-set vc-muted">${vt('Add exercise (no sets yet)', '種目だけ追加（セットなし）')}</div>`;
+    parts.push(`<div class="vc-card"><div class="vc-ex">${disp} ${flag}</div>${rows}</div>`);
+  }
+  for (const w of p.warnings) {
+    let m = '';
+    if (w.type === 'noex') m = vt('Say an exercise name first — e.g. “Bench press 80 kilos 8 reps”', '最初に種目名を言ってください（例：「ベンチプレス 80キロ 8回」）');
+    else if (w.type === 'unknown') m = vt(`Didn't catch “${w.word}” as an exercise`, `「${w.word}」は種目として認識できませんでした`);
+    else if (w.type === 'bare') m = vt(`Numbers without a unit were ignored for ${exDisp(w.ex)}: ${w.nums.join(', ')}`, `${exDisp(w.ex)}：単位のない数字は無視しました（${w.nums.join('、')}）`);
+    else if (w.type === 'time-on-strength') m = vt(`${exDisp(w.ex)} is logged as weight × reps, so the time was ignored`, `${exDisp(w.ex)}は重量×回数の種目なので、時間は無視しました`);
+    if (m) parts.push(`<div class="vc-warn">⚠ ${escHtml(m)}</div>`);
+  }
+  if (!p.actions.length && !p.warnings.length) parts.push(`<div class="vc-muted" style="font-size:13px">${vt('Nothing to add yet', 'まだ追加できる内容がありません')}</div>`);
+  return parts.join('');
+}
+
+function voiceSummaryText(p) {
+  if (!p || !p.actions.length) return '(nothing)';
+  return p.actions.map(a => {
+    const sets = a.sets.map(ps => {
+      const s = ps.set;
+      const v = a.kind === 'cardio' ? [s.km && s.km + 'km', s.mins && s.mins + 'min', s.speed && s.speed + 'km/h'].filter(Boolean).join('/')
+              : a.kind === 'stretch' ? s.secs + 's' : `${s.weight || (s._bw ? 'BW' : '-')}x${s.reps || '-'}${s.failed ? 'F' : ''}`;
+      return v + (ps.count > 1 ? `*${ps.count}` : '');
+    }).join(', ');
+    return `${a.name}${a.isNew ? '(new)' : ''}: ${sets || '-'}`;
+  }).join(' | ');
+}
+
+function voiceRefreshPreview() {
+  const ta = document.getElementById('vc-text');
+  if (!ta) return;
+  voiceParsed = ta.value.trim() ? voiceParse(ta.value) : null;
+  const pv = document.getElementById('vc-preview');
+  if (pv) pv.innerHTML = voicePreviewHTML(voiceParsed);
+  const btn = document.getElementById('vc-add');
+  if (btn) btn.disabled = !(voiceParsed && voiceParsed.actions.length);
+}
+function voiceOnType() { clearTimeout(voiceParseT); voiceParseT = setTimeout(voiceRefreshPreview, 150); }
+
+function voiceStatus(html, cls) {
+  const el = document.getElementById('vc-status');
+  if (el) { el.innerHTML = html; el.className = 'vc-status' + (cls ? ' ' + cls : ''); }
+  const mic = document.getElementById('vc-mic');
+  if (mic) mic.classList.toggle('on', voiceListening);
+}
+
+function openVoiceSheet() {
+  if (editingWorkout) return;
+  const SR = voiceSRClass();
+  document.getElementById('modal-content').innerHTML = `
+  <div data-noi18n>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <div style="font-size:18px;font-weight:700">🎤 ${vt('Log by voice', '音声で記録')}</div>
+      <button class="vc-linkbtn" onclick="voiceLogCopy()">${vt('Copy voice log', '履歴をコピー')}</button>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px">
+      <button id="vc-mic" class="vc-mic" onclick="voiceToggle()" aria-label="${vt('Start listening', '聞き取り開始')}">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><line x1="12" y1="18" x2="12" y2="22"/></svg>
+      </button>
+      <div id="vc-status" class="vc-status"></div>
+    </div>
+    <textarea id="vc-text" rows="2" placeholder="${vt('e.g. Bench press 80 kilos 8 reps', '例：ベンチプレス 80キロ 8回')}"
+      oninput="voiceOnType()" style="font-size:16px;margin-bottom:10px"></textarea>
+    <div id="vc-preview" style="margin-bottom:6px"></div>
+    <details class="vc-help"><summary>${vt('What can I say?', '話し方の例')}</summary>
+      <div>${vt(
+        '“Bench press 80 kilos 8 reps” · “Same, 6 reps” · “One more set” · “Squat 100 kilos 5 reps 3 sets” · “Pull-ups bodyweight 10 reps” · “Running 30 minutes 5 km” · “Hamstring stretch 30 seconds” · “Failed” marks the set as failed. Name nothing and it goes to the exercise that is open.',
+        '「ベンチプレス 80キロ 8回」「同じで6回」「もう1セット」「スクワット 100キロ 5回 3セット」「80の8」「懸垂 自重 10回」「ランニング 30分 5キロ」「ハムストのストレッチ 30秒」「失敗」で失敗セット。種目名を言わなければ、今開いている種目に入ります。')}</div>
+    </details>
+    <div class="modal-action-bar">
+      <button class="btn btn-secondary" style="flex:1" onclick="voiceClose()">${vt('Cancel', 'キャンセル')}</button>
+      <button class="btn btn-primary" id="vc-add" style="flex:2" disabled onclick="voiceConfirm()">${vt('Add', '追加する')}</button>
+    </div>
+  </div>`;
+  openModal();
+  if (SR) voiceStart();
+  else {
+    voiceStatus(vt('Tap the 🎙 on your keyboard and speak.', 'キーボードの🎙をタップして話してください。'), 'hint');
+    document.getElementById('vc-text').focus();     // still inside the tap, so iOS raises the keyboard
+    const mic = document.getElementById('vc-mic'); if (mic) mic.style.display = 'none';
+  }
+}
+
+function voiceStart() {
+  const SR = voiceSRClass();
+  if (!SR) return;
+  try { if (voiceRec) voiceRec.abort(); } catch (e) {}
+  const rec = new SR();
+  voiceRec = rec;
+  rec.lang = DB.lang === 'ja' ? 'ja-JP' : 'en-US';
+  rec.interimResults = true;
+  rec.continuous = false;
+  rec.maxAlternatives = 1;
+  const ta = document.getElementById('vc-text');
+  const base = ta && ta.value.trim() ? ta.value.trim() + ' ' : '';
+  rec.onresult = e => {
+    let txt = '';
+    for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript;
+    const t2 = document.getElementById('vc-text');
+    if (t2) { t2.value = base + txt; voiceRefreshPreview(); }
+  };
+  rec.onerror = e => {
+    voiceListening = false;
+    const err = e && e.error;
+    if (err === 'no-speech') voiceStatus(vt('Didn’t hear anything — tap the mic to try again.', '聞き取れませんでした。マイクをタップしてもう一度。'), 'hint');
+    else if (err === 'aborted') voiceStatus('', '');
+    else if (err === 'not-allowed' || err === 'service-not-allowed')
+      voiceStatus(vt('Microphone or speech recognition is blocked here. Use the 🎙 on the keyboard instead (tap the box below).',
+                     'このアプリではマイク／音声認識が使えません。下の欄をタップして、キーボードの🎙で話してください。'), 'warn');
+    else voiceStatus(vt(`Speech recognition error (${err}). You can type or use the keyboard 🎙.`, `音声認識エラー（${err}）。入力するか、キーボードの🎙を使ってください。`), 'warn');
+  };
+  rec.onend = () => {
+    if (voiceRec !== rec) return;
+    const wasListening = voiceListening;
+    voiceListening = false;
+    if (wasListening) voiceStatus(vt('Check it, then tap Add.', '内容を確認して「追加する」をタップ'), '');
+    voiceRefreshPreview();
+  };
+  try {
+    rec.start();
+    voiceListening = true;
+    voiceStatus(`<span class="vc-dot"></span>${vt('Listening…', '聞いています…')}`, 'live');
+  } catch (e) {
+    voiceListening = false;
+    voiceStatus(vt('Couldn’t start the mic. Use the keyboard 🎙 instead.', 'マイクを開始できませんでした。キーボードの🎙を使ってください。'), 'warn');
+  }
+}
+function voiceStop() { try { if (voiceRec) voiceRec.stop(); } catch (e) {} }
+function voiceToggle() { if (voiceListening) voiceStop(); else voiceStart(); }
+function voiceClose() {
+  try { if (voiceRec) voiceRec.abort(); } catch (e) {}
+  voiceRec = null; voiceListening = false;
+  const ta = document.getElementById('vc-text');
+  if (ta && ta.value.trim()) voiceLogAdd({ text: ta.value.trim(), summary: voiceSummaryText(voiceParsed), result: 'cancel' });
+  closeModal();
+}
+function voiceConfirm() {
+  const ta = document.getElementById('vc-text');
+  voiceRefreshPreview();
+  if (!voiceParsed || !voiceParsed.actions.length) return;
+  try { if (voiceRec) voiceRec.abort(); } catch (e) {}
+  voiceRec = null; voiceListening = false;
+  voiceLogAdd({ text: ta.value.trim(), summary: voiceSummaryText(voiceParsed), result: 'added' });
+  const p = voiceParsed;
+  closeModal();
+  voiceApply(p.actions);
+  const n = p.actions.reduce((s, a) => s + a.sets.reduce((x, ps) => x + ps.count, 0), 0);
+  showToast(n ? vt(`Added ${n} set${n !== 1 ? 's' : ''} 🎤`, `${n}セット追加しました 🎤`) : vt('Exercise added 🎤', '種目を追加しました 🎤'));
 }
 
 // ═══════════════════════════════════════════════════════
